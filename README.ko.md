@@ -219,6 +219,8 @@ stop, restart, cordon, delete, route 편집, apply)은 시각·모드·작업·�
 <br>
 
 - `LMD_PROM`, `LMD_NS`(기본 `llm-serving`), `LMD_GRAFANA` — 대상 클러스터 지정.
+- `LMD_ONGGI` — 조회할 variant/build를 지정하면 **Infra → Nodes**와 `--json`에서 [Onggi 디스크 캐시 상태](docs/ONGGI.md)를 확인할 수 있습니다. 기본값은 비활성입니다.
+- `LMD_ONGGI_RESOURCE`와 `LMD_ONGGI_UNITS`로 **Infra → Onggi**의 노드 추천 조건을 정합니다. 관리자는 P 키로 사전 적재 요청을 검토한 뒤 승인할 수 있습니다.
 - `LMD_AIRM_NS` — ai-rm ConfigMap `airm-placement`의 네임스페이스(기본: `LMD_NS`).
 - `LMD_THEME` — 시작 테마: `soft`, `default`, `high-contrast`, `colorblind`.
 - `LMD_AUDIT` — 감사 로그 경로(기본: `~/.config/lmd-top/audit.log`).

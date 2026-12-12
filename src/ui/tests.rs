@@ -541,3 +541,19 @@ fn crash_loop_shows_its_cause_and_fix() {
         "Pods view lists it with the fix:\n{pods}"
     );
 }
+
+#[test]
+fn nodes_onggi_is_opt_in_and_shows_failed_reads() {
+    let mut app = missing_metrics();
+    app.view = View::Nodes;
+    assert!(!render(&app, 120, 32).contains("Onggi disk"));
+    app.snap.sources.insert(
+        "onggi".into(),
+        crate::quality::SourceStatus::observed(
+            crate::collect::now_secs(),
+            0,
+            &["unavailable".into()],
+        ),
+    );
+    assert!(render(&app, 120, 32).contains("Onggi disk · error"));
+}

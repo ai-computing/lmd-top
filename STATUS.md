@@ -2,11 +2,11 @@
 
 <!-- research-hub:header:begin (maintained by .research/report.py; keep the "- **Key**: value" format) -->
 - **State**: idle
-- **Updated**: 2026-10-16 13:24+09:00
-- **Agent**: claude@control-node
-- **Task**: Furiosa SDK 2026.4 대응: 이미지 고정 + serve -tp 버전 분기 (done)
-- **Last result**: 기본 이미지 2026.3.0 고정, 2026.4+ 이미지는 --tensor-parallel-size 생략; 라이브 k-exaone/qwen3-4b 배포(replicas 0)도 2026.3.0 고정; 테스트 425+11, clippy, golden 12/12
-- **Next**: 2026.4 공식 이미지 나오면 FXB 재빌드 후 전환
+- **Updated**: 2026-12-12 06:15+00:00
+- **Agent**: codex@cloud-workspace
+- **Task**: Onggi 전용 탭과 사전 적재 검토 (done)
+- **Last result**: 자원 수와 상태 기반 노드 추천 및 관리자 생성 요청 검토. Rust 단위 456개, CLI 11개, Python 24개 통과. 캡처 자료 필요 1개 제외.
+- **Next**: 실제 클러스터에서 권한과 예약 처리 상태 확인
 - **Blockers**: none
 <!-- research-hub:header:end -->
 
@@ -50,6 +50,18 @@ llm-d 클러스터용 터미널 관측·운영 콘솔을 만든다. 'Kubernetes 
 ## Log
 
 <!-- research-hub:log (report.py inserts new entries below this line, newest first) -->
+
+### 2026-12-12 06:15+00:00 — Onggi 전용 탭과 사전 적재 검토 ✅
+
+- Result: 자원 수와 상태 기반 노드 추천 및 관리자 생성 요청 검토. Rust 단위 456개, CLI 11개, Python 24개 통과. 캡처 자료 필요 1개 제외.
+- Next: 실제 클러스터에서 권한과 예약 처리 상태 확인
+- By: codex@cloud-workspace · codex/onggi-locality@ca9aada-dirty
+
+### 2026-12-12 05:21+00:00 — Onggi 빌드별 디스크 캐시 관측 ✅
+
+- Result: 선택적 Nodes 표시 및 JSON 연동. Rust 단위 453개와 CLI 11개, Python 24개 통과. 기존 1개 무시. 모의 kubectl 사용.
+- Next: 실제 클러스터에서 읽기 권한과 노드별 상태 대조
+- By: codex@cloud-workspace · codex/onggi-locality@9c76c36-dirty
 
 ### 2026-10-16 13:24+09:00 — Furiosa SDK 2026.4 대응: 이미지 고정 + serve -tp 버전 분기 ✅
 

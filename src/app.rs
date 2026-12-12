@@ -377,6 +377,7 @@ pub enum View {
     Library, // Deploy 섹션: 위=Model List(배포 가능) · 아래=Activity(compile/deploy 작업) 2패널
     Events,
     Nodes,
+    Onggi,
     Topo,  // Nodes hub's topology / device pressure map (Canvas)
     Zoo,   // Deploy 섹션: 벤더(Furiosa/Rebellions) 모델 zoo — prefetch/compile/deploy
     Setup, // 새 클러스터 부트스트랩 점검(Doctor): 플랫폼 전제조건 present/missing + 가이드된 apply
@@ -384,7 +385,7 @@ pub enum View {
 
 impl View {
     /// Every view — for headless render coverage and exhaustive iteration (not a nav order).
-    pub const EVERY: [View; 13] = [
+    pub const EVERY: [View; 14] = [
         View::Overview,
         View::Routing,
         View::Epp,
@@ -394,6 +395,7 @@ impl View {
         View::Nodes,
         View::Accel,
         View::Topo,
+        View::Onggi,
         View::Library,
         View::Zoo,
         View::Events,
@@ -405,7 +407,7 @@ impl View {
             View::Overview => Section::Overview,
             View::Routing | View::Epp => Section::Traffic,
             View::Serving | View::Perf | View::Pods => Section::Serving,
-            View::Nodes | View::Accel | View::Topo => Section::Infra,
+            View::Nodes | View::Accel | View::Topo | View::Onggi => Section::Infra,
             View::Library | View::Zoo => Section::Deploy,
             View::Events => Section::Events,
             View::Setup => Section::Setup,
@@ -425,6 +427,7 @@ impl View {
             View::Events => "Events",
             View::Nodes => "Nodes",
             View::Topo => "Topology",
+            View::Onggi => "Onggi",
             View::Zoo => "Zoo",
             View::Setup => "Setup",
         }
@@ -475,7 +478,7 @@ impl Section {
             Section::Traffic => &[View::Routing, View::Epp],
             // Serving: 현재 서빙 중인 배포(랜딩) → Perf → Pods.
             Section::Serving => &[View::Serving, View::Perf, View::Pods],
-            Section::Infra => &[View::Nodes, View::Accel, View::Topo],
+            Section::Infra => &[View::Nodes, View::Accel, View::Topo, View::Onggi],
             // Deploy: Library(위 Model List · 아래 Activity) + Zoo(벤더 모델 zoo).
             Section::Deploy => &[View::Library, View::Zoo],
             Section::Events => &[View::Events],

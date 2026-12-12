@@ -109,6 +109,9 @@ mod tests {
             interval_full: 3,
             interval_fast: 1,
             theme: 3,
+            onggi_resource: String::new(),
+            onggi_units: 1,
+            onggi: String::new(),
             airm_ns: "llm-d".into(),
         }
     }

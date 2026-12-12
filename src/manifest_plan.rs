@@ -76,8 +76,10 @@ pub fn plan(namespace: &str, yaml: &str) -> Result<Vec<(&'static str, String)>> 
                 append(item, depth + 1, steps)?;
             }
         } else {
-            // Only the Kubernetes batch Job has execution/create-only semantics.
-            let verb = if kind == "Job" && api.starts_with("batch/") {
+            // Jobs and temporary Onggi reservations must never replace existing objects.
+            let verb = if (kind == "Job" && api.starts_with("batch/"))
+                || (kind == "OnggiPrefetch" && api == "onggi.io/v1alpha1")
+            {
                 "create"
             } else {
                 "apply"
