@@ -225,6 +225,7 @@ Metrics that aren't present yet render as `–` and fill in once the workload is
 
 - `LMD_PROM`, `LMD_NS` (default `llm-serving`), `LMD_GRAFANA` — point it at your cluster.
 - `LMD_ONGGI` — set a pinned variant/build to show [Onggi disk cache status](docs/ONGGI.md) under **Infra → Nodes** and in `--json`. Disabled by default.
+- `LMD_ONGGI_RESOURCE` and `LMD_ONGGI_UNITS` — configure **Infra → Onggi** placement hints and optional admin prefetch review (P).
 - `LMD_AIRM_NS` — namespace of the ai-rm ConfigMap `airm-placement` (default: `LMD_NS`).
 - `LMD_THEME` — startup theme: `soft`, `default`, `high-contrast`, or `colorblind`.
 - `LMD_AUDIT` — audit log path (default: `~/.config/lmd-top/audit.log`).

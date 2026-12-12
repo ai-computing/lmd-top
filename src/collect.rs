@@ -402,6 +402,8 @@ pub struct Snapshot {
     pub prom_ok: bool, // Prometheus 도달 가능 여부(false 면 "가속기 없음"이 아니라 연결 문제)
     pub setup: SetupProbe, // 플랫폼 부트스트랩 전제조건(Setup 뷰)
     pub pvcs: Vec<String>, // 대상 ns 에 실존하는 PVC 이름들 — prefetch/compile 대상 검증에 사용(빈 벡터=미관측)
+    pub onggi_resource: String,
+    pub onggi_units: u64,
     pub onggi: Option<crate::onggi::Cache>,
     pub airm: crate::airm::Airm, // ai-rm v0.1 AcceleratorProfile·airm_* 지표·배치 결정(읽기 전용, 없으면 빈 값)
 }
@@ -1610,6 +1612,8 @@ pub async fn collect(cfg: &Config) -> Snapshot {
     );
     snap.airm = airm;
     if let Some((cache, status)) = locality {
+        snap.onggi_resource.clone_from(&cfg.onggi_resource);
+        snap.onggi_units = cfg.onggi_units;
         snap.onggi = cache;
         snap.sources.insert("onggi".into(), status);
     }

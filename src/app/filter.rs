@@ -87,7 +87,7 @@ impl App {
                 .get(i)
                 .map(|e| format!("{} {} {}", e.reason, e.object, e.message))
                 .unwrap_or_default(),
-            View::Nodes => self
+            View::Nodes | View::Onggi => self
                 .snap
                 .nodes
                 .get(i)

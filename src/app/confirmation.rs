@@ -23,6 +23,19 @@ impl App {
             );
             return None;
         }
+        if let Some(Pending::Apply { title, yaml, .. }) = &self.confirm {
+            if title.starts_with("Onggi prefetch ")
+                && !self.prefetch_still_valid(yaml, crate::collect::now_secs())
+            {
+                self.confirm = None;
+                self.manifest_review_details = false;
+                self.manifest_review.reset();
+                self.notify_bad(
+                    "Reservation expired or node changed. Refresh and review again.".into(),
+                );
+                return None;
+            }
+        }
         let pending = self.confirm.take()?;
         self.manifest_review_details = false;
         self.inflight = Some(pending.prompt());

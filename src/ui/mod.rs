@@ -179,6 +179,7 @@ pub fn draw(f: &mut Frame, app: &App, fxs: &mut FxState) {
             View::Library => view_library(f, body, app),
             View::Events => view_events(f, body, app),
             View::Nodes => view_nodes(f, body, app),
+            View::Onggi => view_onggi(f, body, app),
             View::Topo => view_topo(f, body, app),
             View::Zoo => view_zoo(f, body, app),
             View::Setup => view_setup(f, body, app),
@@ -5297,3 +5298,58 @@ fn diagnose(s: &Snapshot) -> (String, Color) {
 
 #[cfg(test)]
 mod tests;
+
+fn view_onggi(f: &mut Frame, area: Rect, app: &App) {
+    let s = &app.snap;
+    let now = crate::collect::now_secs();
+    let panel = block("Onggi · P review prefetch (admin)");
+    let inner = panel.inner(area);
+    f.render_widget(panel, area);
+    let Some(source) = s.sources.get("onggi") else {
+        f.render_widget(
+            Paragraph::new("Set LMD_ONGGI=variant/build and LMD_ONGGI_RESOURCE to inspect nodes."),
+            inner,
+        );
+        return;
+    };
+    if let Some(err) = &source.error {
+        f.render_widget(Paragraph::new(err.as_str()), inner);
+        return;
+    }
+    let best = s.recommended(now);
+    let areas = Layout::vertical([Constraint::Length(3), Constraint::Min(1)]).split(inner);
+    f.render_widget(Paragraph::new(format!("{}   {} × {}\nSuggested: {}   ·   verify device compatibility before serving\n  {:24} {:18} {:>6}  REASON",s.onggi_target(),s.onggi_resource,s.onggi_units,best.unwrap_or("none"),"NODE","DISK","FREE")),areas[0]);
+    let order = app.order();
+    let skip = (app.selected + 1).saturating_sub(areas[1].height as usize);
+    let mut lines = Vec::new();
+    for (pos, &i) in order
+        .iter()
+        .enumerate()
+        .skip(skip)
+        .take(areas[1].height as usize)
+    {
+        let c = s.candidate(&s.nodes[i], now);
+        let marker = if best == Some(c.node) { "★" } else { " " };
+        let free = c.free.map_or_else(|| "?".to_owned(), |n| n.to_string());
+        let style = if pos == app.selected {
+            hl_style()
+        } else if c.eligible() {
+            Style::default().fg(C_ACC())
+        } else {
+            Style::default().fg(C_DIM())
+        };
+        lines.push(Line::styled(
+            format!(
+                "{marker} {:24} {:18} {free:>6}  {}",
+                padw(c.node, 24),
+                c.state,
+                c.reason
+            ),
+            style,
+        ));
+    }
+    if order.is_empty() {
+        lines.push(Line::from("No matching nodes"));
+    }
+    f.render_widget(Paragraph::new(lines), areas[1]);
+}

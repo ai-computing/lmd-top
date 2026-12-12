@@ -169,6 +169,11 @@ impl App {
             View::Perf => self.perf_rows_order(),
             View::Routing if self.panel_focus == 1 => (0..self.snap.pools.len()).collect(),
             View::Routing => (0..self.snap.routes.len()).collect(),
+            View::Onggi => {
+                let mut idx: Vec<_> = (0..self.snap.nodes.len()).collect();
+                idx.sort_by_key(|&i| &self.snap.nodes[i].name);
+                idx
+            }
             View::Topo => Vec::new(), // 맵 뷰 — 리스트 선택 없음
             View::Zoo if self.panel_focus == 1 => (0..self.activity_rows().len()).collect(),
             View::Zoo => {

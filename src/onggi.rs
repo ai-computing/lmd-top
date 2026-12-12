@@ -1,4 +1,4 @@
-//! Optional, read-only disk locality for one pinned model build.
+//! Optional disk locality and reviewed reservations for one pinned model build.
 use crate::{
     collect::{now_secs, parse_k8s_ts, Snapshot},
     quality::{Quality, SourceStatus},
@@ -25,6 +25,9 @@ struct Observation {
 #[derive(Serialize)]
 pub struct Report {
     pub target: String,
+    pub resource: String,
+    pub units: u64,
+    pub recommended_node: Option<String>,
     pub nodes: BTreeMap<String, &'static str>,
 }
 
@@ -160,7 +163,7 @@ impl Snapshot {
             other => return other.as_str(),
         }
         let Some(obs) = self.onggi.as_ref().and_then(|c| c.nodes.get(name)) else {
-            return "not_reported";
+            return "no_agent";
         };
         if !obs.ready {
             return "agent_unavailable";
@@ -180,12 +183,188 @@ impl Snapshot {
         let cache = self.onggi.as_ref()?;
         Some(Report {
             target: cache.target.clone(),
+            resource: self.onggi_resource.clone(),
+            units: self.onggi_units,
+            recommended_node: self.recommended(now).map(str::to_owned),
             nodes: cache
                 .nodes
                 .keys()
                 .map(|name| (name.clone(), self.onggi_state(name, now)))
                 .collect(),
         })
+    }
+}
+
+#[derive(Serialize)]
+pub struct Candidate<'a> {
+    pub node: &'a str,
+    pub state: &'static str,
+    pub free: Option<i64>,
+    pub reason: &'static str,
+}
+
+impl Candidate<'_> {
+    pub fn eligible(&self) -> bool {
+        matches!(self.reason, "local" | "prefetch")
+    }
+}
+
+impl Snapshot {
+    pub fn candidate<'a>(&self, node: &'a crate::collect::NodeInfo, now: u64) -> Candidate<'a> {
+        let fresh = |key: &str| {
+            self.sources
+                .get(key)
+                .is_some_and(|s| s.state(now, self.stale_after_secs.max(10)) == Quality::Fresh)
+        };
+        let name = &node.name;
+        let key = &self.onggi_resource;
+        let state = self.onggi_state(name, now);
+        let free = (|| {
+            if !fresh("inventory") || key.is_empty() {
+                return None;
+            }
+            let cap = *self.node_capacity.get(name)?.get(key)?;
+            let used = *self.node_alloc.get(name)?.get(key)?;
+            (cap >= 0 && used >= 0).then(|| (cap - used).max(0))
+        })();
+        let reason = if !fresh("nodes") {
+            "node data stale"
+        } else if !node.ready || node.cordoned || node.pressure {
+            "node blocked"
+        } else if self.onggi_units == 0 || key.is_empty() {
+            "set resource/units"
+        } else if free.is_none() {
+            "capacity unknown"
+        } else if (free.unwrap_or(0) as u64) < self.onggi_units {
+            "insufficient"
+        } else {
+            match state {
+                "cool" => "local",
+                "not_reported" => "prefetch",
+                _ => "cache unavailable",
+            }
+        };
+        Candidate {
+            node: name,
+            state,
+            free,
+            reason,
+        }
+    }
+
+    pub fn recommended(&self, now: u64) -> Option<&str> {
+        use std::cmp::Reverse;
+        self.nodes
+            .iter()
+            .map(|n| self.candidate(n, now))
+            .filter(Candidate::eligible)
+            .min_by_key(|c| (c.state != "cool", Reverse(c.free), c.node))
+            .map(|c| c.node)
+    }
+}
+
+// The CRD uses UTC whole-second timestamps. Keep the window fixed at review.
+fn utc(ts: u64) -> String {
+    let mut days = ts / 86400;
+    let mut year = 1970u32;
+    let feb = |y: u32| {
+        if y.is_multiple_of(4) && (!y.is_multiple_of(100) || y.is_multiple_of(400)) {
+            29
+        } else {
+            28
+        }
+    };
+    while days >= 337 + feb(year) {
+        days -= 337 + feb(year);
+        year += 1;
+    }
+    let mut month = 1;
+    for len in [31, feb(year), 31, 30, 31, 30, 31, 31, 30, 31, 30, 31] {
+        if days < len {
+            break;
+        }
+        days -= len;
+        month += 1;
+    }
+    format!(
+        "{year:04}-{month:02}-{:02}T{:02}:{:02}:{:02}Z",
+        days + 1,
+        ts / 3600 % 24,
+        ts / 60 % 60,
+        ts % 60
+    )
+}
+
+impl crate::app::App {
+    /// Check the reviewed node, not the row at the current cursor position.
+    pub fn prefetch_still_valid(&self, yaml: &str, now: u64) -> bool {
+        let Ok(doc) = serde_yaml::from_str::<Value>(yaml) else {
+            return false;
+        };
+        let spec = &doc["spec"];
+        let Some((variant, build)) = self.snap.onggi_target().split_once('/') else {
+            return false;
+        };
+        let Some(name) = spec["nodes"][0].as_str() else {
+            return false;
+        };
+        let Some(node) = self.snap.nodes.iter().find(|n| n.name == name) else {
+            return false;
+        };
+        spec["variantID"] == variant
+            && spec["buildID"] == build
+            && spec["deadline"]
+                .as_str()
+                .and_then(scan_time)
+                .is_some_and(|d| d > now)
+            && self.snap.candidate(node, now).reason == "prefetch"
+    }
+
+    pub fn review_prefetch(&mut self) {
+        use crate::app::{Mode, Pending, View};
+        if self.view != View::Onggi || !self.can(Mode::Admin) {
+            self.notify_bad("Prefetch requires admin mode".into());
+            return;
+        }
+        let Some(node) = self.sel_orig().and_then(|i| self.snap.nodes.get(i)) else {
+            self.notify_bad("Select an Onggi node first".into());
+            return;
+        };
+        let now = now_secs();
+        let c = self.snap.candidate(node, now);
+        if c.reason != "prefetch" {
+            self.notify_bad(format!(
+                "Cannot prefetch {}: {} ({})",
+                c.node, c.reason, c.state
+            ));
+            return;
+        }
+        let Some((variant, build)) = self.snap.onggi_target().split_once('/') else {
+            return;
+        };
+        let deadline = utc(now + 900);
+        let end = utc(now + 3600);
+        let manifest = serde_json::json!({
+            "apiVersion":"onggi.io/v1alpha1", "kind":"OnggiPrefetch",
+            "metadata":{"generateName":"lmd-prefetch-"},
+            "spec":{"nodes":[c.node],"variantID":variant,"buildID":build,
+                "deadline":deadline,"end":end}
+        });
+        let Ok(yaml) = serde_yaml::to_string(&manifest) else {
+            self.notify_bad("Could not serialize reservation".into());
+            return;
+        };
+        self.confirm = Some(Pending::Apply {
+            title: format!(
+                "Onggi prefetch {} → {} by {deadline} until {end}",
+                self.snap.onggi_target(),
+                c.node
+            ),
+            yaml,
+            required: Mode::Admin,
+            reviewed: None,
+        });
+        self.confirm_yes = false;
     }
 }
 
@@ -233,7 +412,7 @@ mod tests {
         let doc = fixture();
         let s = sample(&doc, 100);
         assert_eq!(s.onggi_state("node-a", 101), "cool");
-        assert_eq!(s.onggi_state("node-b", 101), "not_reported");
+        assert_eq!(s.onggi_state("node-b", 101), "no_agent");
         assert_eq!(s.onggi_state("node-a", 111), "stale");
         assert_eq!(sample(&doc, 99).onggi_state("node-a", 99), "unknown_scan");
         assert_eq!(sample(&doc, 1001).onggi_state("node-a", 1001), "stale_scan");
@@ -262,6 +441,105 @@ mod tests {
         );
         doc["metadata"] = json!({"continue":"more"});
         assert!(parse(PIN, &doc).is_err());
+    }
+
+    fn placement(now: u64) -> Snapshot {
+        let mut doc = fixture();
+        doc["items"][0]["status"]["lastScanTime"] = json!(utc(now));
+        let mut other = doc["items"][0].clone();
+        other["metadata"]["name"] = json!("node-b");
+        other["status"]["variants"] = json!([]);
+        doc["items"].as_array_mut().unwrap().push(other);
+        let mut s = sample(&doc, now);
+        s.onggi_resource = "example.org/accelerator".into();
+        s.onggi_units = 1;
+        for key in ["inventory", "nodes"] {
+            s.sources
+                .insert(key.into(), SourceStatus::observed(now, 2, &[]));
+        }
+        for (name, units) in [("node-a", 1), ("node-b", 4)] {
+            s.nodes.push(crate::collect::NodeInfo {
+                name: name.into(),
+                ready: true,
+                ..Default::default()
+            });
+            s.node_capacity
+                .insert(name.into(), [(s.onggi_resource.clone(), units)].into());
+            s.node_alloc
+                .insert(name.into(), [(s.onggi_resource.clone(), 0)].into());
+        }
+        s
+    }
+
+    #[test]
+    fn recommendations_prefer_local_and_exclude_unhealthy_or_unknown() {
+        let mut s = placement(100);
+        assert_eq!(s.recommended(100), Some("node-a"));
+        s.onggi_units = 2;
+        assert_eq!(s.recommended(100), Some("node-b"));
+        s.nodes[1].cordoned = true;
+        assert_eq!(s.recommended(100), None);
+        s.nodes[1].cordoned = false;
+        s.nodes[1].pressure = true;
+        assert_eq!(s.recommended(100), None);
+        s.nodes[1].pressure = false;
+        s.node_alloc.clear();
+        assert_eq!(s.recommended(100), None);
+        assert_eq!(placement(100).recommended(111), None);
+    }
+
+    #[test]
+    fn prefetch_needs_admin_and_produces_only_a_review() {
+        use crate::app::{App, Mode, Pending, View};
+        let now = now_secs();
+        let mut a = App::new();
+        a.view = View::Onggi;
+        a.snap = placement(now);
+        a.selected = 1;
+        a.mode = Mode::Observe;
+        a.review_prefetch();
+        assert!(a.confirm.is_none());
+        a.mode = Mode::Admin;
+        a.selected = 0;
+        a.review_prefetch();
+        assert!(a.confirm.is_none(), "already local");
+        a.selected = 1;
+        a.review_prefetch();
+        assert!(!a.confirm_yes);
+        let Some(Pending::Apply {
+            ref yaml,
+            required: Mode::Admin,
+            reviewed: None,
+            ..
+        }) = a.confirm
+        else {
+            panic!("missing review")
+        };
+        assert!(a.prefetch_still_valid(yaml, now));
+        a.snap.nodes[1].cordoned = true;
+        assert!(!a.prefetch_still_valid(yaml, now));
+        let plan = crate::manifest_plan::plan("default", yaml).unwrap();
+        assert_eq!(plan.len(), 1);
+        assert_eq!(plan[0].0, "create");
+        let doc: Value = serde_yaml::from_str(&plan[0].1).unwrap();
+        assert_eq!(doc["kind"], "OnggiPrefetch");
+        assert_eq!(doc["spec"]["nodes"], json!(["node-b"]));
+        assert_eq!(doc["spec"]["buildID"], "b-0123456789ab");
+        let deadline = scan_time(doc["spec"]["deadline"].as_str().unwrap()).unwrap();
+        let end = scan_time(doc["spec"]["end"].as_str().unwrap()).unwrap();
+        assert!(deadline >= now + 900);
+        assert_eq!(end - deadline, 2700);
+    }
+
+    #[test]
+    fn timestamps_cross_leap_day_and_year_boundary() {
+        for ts in [
+            "2024-02-29T23:59:59Z",
+            "2025-01-01T00:00:00Z",
+            "2100-03-01T01:00:03Z",
+        ] {
+            assert_eq!(utc(scan_time(ts).unwrap()), ts);
+        }
     }
 
     #[tokio::test]

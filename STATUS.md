@@ -2,11 +2,11 @@
 
 <!-- research-hub:header:begin (maintained by .research/report.py; keep the "- **Key**: value" format) -->
 - **State**: idle
-- **Updated**: 2026-12-12 05:21+00:00
+- **Updated**: 2026-12-12 06:15+00:00
 - **Agent**: codex@cloud-workspace
-- **Task**: Onggi 빌드별 디스크 캐시 관측 (done)
-- **Last result**: 선택적 Nodes 표시 및 JSON 연동. Rust 단위 453개와 CLI 11개, Python 24개 통과. 기존 1개 무시. 모의 kubectl 사용.
-- **Next**: 실제 클러스터에서 읽기 권한과 노드별 상태 대조
+- **Task**: Onggi 전용 탭과 사전 적재 검토 (done)
+- **Last result**: 자원 수와 상태 기반 노드 추천 및 관리자 생성 요청 검토. Rust 단위 456개, CLI 11개, Python 24개 통과. 캡처 자료 필요 1개 제외.
+- **Next**: 실제 클러스터에서 권한과 예약 처리 상태 확인
 - **Blockers**: none
 <!-- research-hub:header:end -->
 
@@ -50,6 +50,12 @@ llm-d 클러스터용 터미널 관측·운영 콘솔을 만든다. 'Kubernetes 
 ## Log
 
 <!-- research-hub:log (report.py inserts new entries below this line, newest first) -->
+
+### 2026-12-12 06:15+00:00 — Onggi 전용 탭과 사전 적재 검토 ✅
+
+- Result: 자원 수와 상태 기반 노드 추천 및 관리자 생성 요청 검토. Rust 단위 456개, CLI 11개, Python 24개 통과. 캡처 자료 필요 1개 제외.
+- Next: 실제 클러스터에서 권한과 예약 처리 상태 확인
+- By: codex@cloud-workspace · codex/onggi-locality@ca9aada-dirty
 
 ### 2026-12-12 05:21+00:00 — Onggi 빌드별 디스크 캐시 관측 ✅
 

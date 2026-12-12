@@ -1826,6 +1826,7 @@ fn ui_loop(
                         KeyCode::Char('-') | KeyCode::Char('_') => app.epp_adjust(-1.0),
                         // 세션 에너지 리셋(all-smi 식)
                         KeyCode::Char('R') => app.reset_energy(),
+                        KeyCode::Char('P') if app.view == View::Onggi => app.review_prefetch(),
                         KeyCode::Char('P') if app.view == app::View::Epp => app.cycle_epp_profile(),
                         KeyCode::Char('?') => app.toggle_help(),
                         KeyCode::Char('A') => app.toggle_alerts(),
