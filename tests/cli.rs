@@ -236,13 +236,23 @@ else:
     assert path.stat().st_mode & 0o777 == 0o600
     with (root/'trace.jsonl').open('a') as f:
         f.write(json.dumps({'snapshot':str(path), 'args':args[2:]})+'\n')
-    print(json.dumps({'items':[]}))
+    if args[2:4] == ['get','ongginodes.onggi.io']:
+        import time
+        variant, build = os.environ['LMD_ONGGI'].split('/')
+        print(json.dumps({'kind':'List','items':[{
+            'apiVersion':'onggi.io/v1alpha1','kind':'OnggiNode','metadata':{'name':'worker-a'},
+            'status':{'conditions':[{'type':'Ready','status':'True'}],
+                      'lastScanTime':time.strftime('%Y-%m-%dT%H:%M:%SZ',time.gmtime()),
+                      'variants':[{'variantID':variant,'buildID':build,'state':'Cool'}]}}]}))
+    else:
+        print(json.dumps({'items':[]}))
 "#).unwrap();
     std::fs::set_permissions(&executable, std::fs::Permissions::from_mode(0o700)).unwrap();
     let output = Command::new(bin())
         .arg("--json")
         .env("PATH", &dir)
         .env("TEST_KUBE_ROOT", &dir)
+        .env("LMD_ONGGI", "v-0123456789abcdef/b-0123456789ab")
         .env("LMD_CONFIG", "/dev/null")
         .env("LMD_PROM", "127.0.0.1:1")
         .output()
@@ -254,6 +264,8 @@ else:
     );
     let state: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
     assert_eq!(state["kubernetes_context"], "cluster-a");
+    assert_eq!(state["source_states"]["onggi"], "fresh");
+    assert_eq!(state["onggi"]["nodes"]["worker-a"], "cool");
     let trace = std::fs::read_to_string(trace).unwrap();
     let calls: Vec<serde_json::Value> = trace
         .lines()

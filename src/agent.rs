@@ -40,6 +40,8 @@ struct AgentState {
     epp_profiles: Vec<EppProfile>,
     cluster: Cluster,
     store_scanned_at: Option<u64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    onggi: Option<crate::onggi::Report>,
     resource_inventory: ResourceInventory,
     nodes: Vec<Node>,
     accelerators: Vec<Acc>,
@@ -676,6 +678,7 @@ fn build(s: &Snapshot, cfg: &Config) -> AgentState {
         warnings: s.warnings.clone(),
         kubernetes_context: crate::kube_session::context().map(str::to_owned),
         store_scanned_at: s.store_scanned_at,
+        onggi: s.onggi_report(crate::collect::now_secs()),
         resource_inventory: ResourceInventory {
             state: s
                 .sources

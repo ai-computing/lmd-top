@@ -30,6 +30,7 @@ mod manifest_plan;
 mod measurement;
 mod metrics;
 mod mutation;
+mod onggi;
 mod performance;
 mod permissions;
 mod pod_health;

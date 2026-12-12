@@ -12,6 +12,7 @@ pub struct Config {
     pub interval_full: u64, // full collection interval (seconds)
     pub interval_fast: u64, // fast-tier (accelerator/node) interval (seconds)
     pub theme: usize,       // startup theme: 0 default·1 high-contrast·2 colorblind·3 soft
+    pub onggi: String,      // optional variant/build pin
     pub airm_ns: String,    // namespace of ai-rm ConfigMap `airm-placement` (read-only)
 }
 
@@ -48,6 +49,7 @@ impl Default for Config {
         let ns = s("LMD_NS", "namespace", "llm-serving");
         Config {
             prom: s("LMD_PROM", "prometheus", "localhost:9090"),
+            onggi: s("LMD_ONGGI", "onggi", ""),
             // hetero-llm-d writes airm-placement into the llm-d namespace, so follow LMD_NS by default
             airm_ns: s("LMD_AIRM_NS", "airm_namespace", &ns),
             ns,

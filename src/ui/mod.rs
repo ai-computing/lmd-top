@@ -4757,6 +4757,13 @@ fn view_nodes(f: &mut Frame, area: Rect, app: &App) {
             hline = hline.style(hl_style());
         }
         lines.push(hline);
+        if app.snap.sources.contains_key("onggi") {
+            let state = app.snap.onggi_state(&n.name, crate::collect::now_secs());
+            lines.push(Line::from(Span::styled(
+                format!("   Onggi disk · {state}  {}", app.snap.onggi_target()),
+                Style::default().fg(if state == "cool" { C_ACC() } else { C_DIM() }),
+            )));
+        }
         // 이 노드의 디바이스들(트리 자식)
         let devs: Vec<&crate::collect::Accel> =
             app.snap.accel.iter().filter(|a| a.node == n.name).collect();
